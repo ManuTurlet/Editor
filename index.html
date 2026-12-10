@@ -340,12 +340,37 @@
   }
 
   .card__frame img{
+    position:absolute;
+    left:0;
+    top:-10%;
     width:100%;
-    height:100%;
+    height:120%;
     object-fit:cover;
     display:block;
+    translate:0 var(--py, 0px);
+    will-change:translate;
     transition:transform 0.5s ease, filter 0.4s ease;
   }
+
+  /* ---------- Parallax ---------- */
+  .bg-glow{
+    position:fixed;
+    inset:-20% 0;
+    z-index:-1;
+    pointer-events:none;
+    background:
+      radial-gradient(40vw 40vw at 15% 20%, rgba(214,140,63,0.10), transparent 70%),
+      radial-gradient(45vw 45vw at 85% 60%, rgba(76,153,147,0.09), transparent 70%);
+    translate:0 var(--glow-y, 0px);
+    will-change:translate;
+  }
+
+  [data-speed]{
+    translate:0 var(--shift, 0px);
+    will-change:translate;
+  }
+
+  .reel__head{position:relative;}
 
   .card:hover .card__frame img{
     transform:scale(1.045);
@@ -574,13 +599,15 @@
   </div>
 </header>
 
+<div class="bg-glow" id="bgGlow" aria-hidden="true"></div>
+
 <main>
   <section class="hero" id="top">
-    <div class="slate mono"><b>ROLL 01</b><em>/</em><span>SCENE MT-01</span><em>/</em><span>TAKE FINAL</span></div>
-    <h1>MANU<br>TURLET</h1>
-    <div class="hero__role">Editor · Emmanuel Turlet</div>
-    <p class="hero__tagline">Cutting commercials, series and fiction — building rhythm, tension and timing in the edit bay.</p>
-    <div class="hero__meta">
+    <div class="slate mono" data-speed="0.10"><b>ROLL 01</b><em>/</em><span>SCENE MT-01</span><em>/</em><span>TAKE FINAL</span></div>
+    <h1 data-speed="0.22">MANU<br>TURLET</h1>
+    <div class="hero__role" data-speed="0.16">Editor · Emmanuel Turlet</div>
+    <p class="hero__tagline" data-speed="0.10">Cutting commercials, series and fiction — building rhythm, tension and timing in the edit bay.</p>
+    <div class="hero__meta" data-speed="0.05">
       <div>
         <span class="label">Based</span>
         <span class="value">Paris, France</span>
@@ -993,6 +1020,49 @@
   window.addEventListener('scroll', updateScrub, {passive:true});
   window.addEventListener('resize', updateScrub);
   updateScrub();
+
+  // Parallax: hero layers drift at different speeds, background glow trails
+  // the page, and each thumbnail slides inside its frame as it crosses the screen.
+  const parallaxEls = Array.from(document.querySelectorAll('[data-speed]'));
+  const thumbs = Array.from(document.querySelectorAll('.card__frame img'));
+  const glow = document.getElementById('bgGlow');
+  let ticking = false;
+
+  function updateParallax(){
+    ticking = false;
+    if(reduceMotion) return;
+    const y = window.scrollY || document.documentElement.scrollTop;
+    const vh = window.innerHeight;
+
+    // hero layers only matter while the hero is near the viewport
+    if(y < vh * 1.5){
+      parallaxEls.forEach(el => {
+        el.style.setProperty('--shift', (y * parseFloat(el.dataset.speed)) + 'px');
+      });
+    }
+
+    if(glow) glow.style.setProperty('--glow-y', (-y * 0.12) + 'px');
+
+    thumbs.forEach(img => {
+      const frame = img.parentElement;
+      const r = frame.getBoundingClientRect();
+      if(r.bottom < -50 || r.top > vh + 50) return;
+      // -1 (frame entering at bottom) .. +1 (leaving at top)
+      const p = ((r.top + r.height / 2) - vh / 2) / (vh / 2 + r.height / 2);
+      const max = r.height * 0.09;
+      img.style.setProperty('--py', (-p * max) + 'px');
+    });
+  }
+
+  function requestParallax(){
+    if(!ticking){
+      ticking = true;
+      requestAnimationFrame(updateParallax);
+    }
+  }
+  window.addEventListener('scroll', requestParallax, {passive:true});
+  window.addEventListener('resize', requestParallax);
+  updateParallax();
 
   // Active nav link highlighting
   const sections = document.querySelectorAll('.reel[id]');
